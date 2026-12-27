@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <link rel="icon" href="data:," />
+    <title>Seat Board</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+      body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+
+      :root {
+        --navy-0: #060d1a;
+        --navy-1: #0a1628;
+        --navy-2: #10203a;
+        --navy-3: #1a2f52;
+        --line: #2b4470;
+        --gold: #e3aa1e;
+        --gold-bright: #f5c542;
+        --gold-dim: #8a6d1f;
+        --ink: #f2f5fa;
+        --ink-dim: #b9c6da;
+        --ink-faint: #8496b3;
+        --good: #4cc38a;
+        --bad: #f0766a;
+        --warn: #f5c542;
+        --radius: 14px;
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--navy-0);
+        color: var(--ink);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        font-size: 19px;
+        line-height: 1.45;
+      }
+      main {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 18px 16px 40px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.15;
+        margin: 4px 0 6px;
+        letter-spacing: 0.2px;
+      }
+      h2 {
+        font-size: 21px;
+        margin: 30px 0 10px;
+        color: var(--gold-bright);
+        letter-spacing: 0.4px;
+      }
+      h2 .step {
+        color: var(--ink-faint);
+        font-weight: 600;
+        font-size: 16px;
+        letter-spacing: 1px;
+        margin-right: 8px;
+      }
+      p { margin: 8px 0; }
+      .wire-label {
+        border: 1px solid var(--gold-dim);
+        background: var(--navy-2);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+        font-size: 19px;
+        font-weight: 600;
+        color: var(--gold-bright);
+      }
+      .hint { color: var(--ink-dim); font-size: 17px; }
+      .note { color: var(--ink-faint); font-size: 16px; margin-top: 8px; }
+
+      /* ---------- Cards ---------- */
+      .card-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 12px;
+      }
+      .card {
+        background: var(--navy-2);
+        border: 2px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px 14px;
+        cursor: pointer;
+        min-height: 104px;
+        text-align: left;
+        color: var(--ink);
+        font: inherit;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .card:hover { border-color: var(--gold-dim); }
+      .card.selected {
+        border-color: var(--gold);
+        box-shadow: 0 0 0 2px var(--gold) inset;
+        background: var(--navy-3);
+      }
+      .card.placed { opacity: 0.45; }
+      .card .card-name { font-size: 21px; font-weight: 700; line-height: 1.2; }
+      .card .card-status { font-size: 16px; color: var(--ink-dim); line-height: 1.35; }
+      .badge {
+        align-self: flex-start;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 1.2px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--gold);
+        color: var(--gold-bright);
+      }
+      .badge.empty {
+        border-color: var(--line);
+        color: var(--ink-faint);
+      }
+      .badge.issued {
+        border-color: var(--good);
+        color: var(--good);
+      }
+
+      /* ---------- GGUF drop zone ---------- */
+      .dropzone {
+        margin-top: 12px;
+        border: 2px dashed var(--gold-dim);
+        border-radius: var(--radius);
+        background: var(--navy-1);
+        padding: 22px 16px;
+        text-align: center;
+        cursor: pointer;
+        min-height: 96px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .dropzone.drag-active { border-color: var(--gold-bright); background: var(--navy-3); }
+      .dropzone .dz-title { font-size: 20px; font-weight: 700; }
+      .dropzone .dz-sub { font-size: 16px; color: var(--ink-dim); }
+      .identity-card {
+        margin-top: 12px;
+        border: 1px solid var(--good);
+        border-radius: var(--radius);
+        background: var(--navy-2);
+        padding: 14px 16px;
+        font-size: 18px;
+        display: none;
+      }
+      .identity-card.show { display: block; }
+      .identity-card .id-title { font-weight: 800; color: var(--good); letter-spacing: 0.5px; margin-bottom: 6px; }
+      .identity-card dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; }
+      .identity-card dt { color: var(--ink-faint); }
+      .identity-card dd { margin: 0; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 17px; }
+      .gguf-error {
+        margin-top: 12px;
+        border: 1px solid var(--bad);
+        border-radius: var(--radius);
+        background: var(--navy-2);
+        padding: 14px 16px;
+        font-size: 20px;
+        font-weight: 700;
+        color: var(--bad);
+        display: none;
+      }
+      .gguf-error.show { display: block; }
+
+      /* ---------- Slots ---------- */
+      .slots {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      @media (max-width: 520px) {
+        .slots { grid-template-columns: 1fr; }
+      }
+      .slot {
+        border: 2px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--navy-1);
+        min-height: 148px;
+        padding: 16px;
+        cursor: pointer;
+        text-align: left;
+        color: var(--ink);
+        font: inherit;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .slot .slot-label {
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 2px;
+        color: var(--gold-bright);
+      }
+      .slot .slot-body { font-size: 22px; font-weight: 700; line-height: 1.25; }
+      .slot .slot-sub { font-size: 16px; color: var(--ink-dim); font-weight: 400; }
+      .slot.filled { border-color: var(--gold); background: var(--navy-2); }
+      .slot.armed { border-color: var(--gold-bright); box-shadow: 0 0 0 2px var(--gold-bright) inset; }
+      .slot.drag-over { border-color: var(--gold-bright); background: var(--navy-3); }
+
+      /* ---------- Thermostat ---------- */
+      .thermo {
+        background: var(--navy-2);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 18px 16px;
+      }
+      .thermo-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .thermo-num { font-size: 56px; font-weight: 800; line-height: 1; color: var(--gold-bright); }
+      .thermo-num small { font-size: 24px; color: var(--ink-dim); font-weight: 600; }
+      input[type="range"] {
+        width: 100%;
+        height: 48px;
+        accent-color: var(--gold);
+        cursor: pointer;
+      }
+      .thermo-scale { display: flex; justify-content: space-between; color: var(--ink-faint); font-size: 15px; }
+
+      /* ---------- Task ---------- */
+      .task-box {
+        background: var(--navy-2);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px;
+        font-size: 22px;
+        font-weight: 600;
+      }
+
+      /* ---------- Packet ---------- */
+      .packet {
+        background: #04080f;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 16px;
+        overflow-x: auto;
+      }
+      .packet pre {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 16.5px;
+        line-height: 1.55;
+        color: #cfe3ff;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      /* ---------- Run ---------- */
+      .run-btn {
+        width: 100%;
+        min-height: 72px;
+        font-size: 26px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        border-radius: var(--radius);
+        border: 2px solid var(--gold);
+        background: var(--gold);
+        color: #14100a;
+        cursor: pointer;
+        margin-top: 14px;
+      }
+      .run-btn:disabled {
+        background: var(--navy-2);
+        border-color: var(--line);
+        color: var(--ink-faint);
+        cursor: not-allowed;
+      }
+      .run-btn:not(:disabled):active { background: var(--gold-bright); }
+      .run-msg {
+        display: none;
+        margin-top: 14px;
+        border-radius: var(--radius);
+        padding: 16px;
+        font-size: 20px;
+        font-weight: 700;
+      }
+      .run-msg.show { display: block; }
+      .run-msg.seat-empty { border: 1px solid var(--warn); color: var(--warn); background: var(--navy-2); }
+      .run-msg.drift {
+        border: 2px solid var(--bad);
+        color: var(--bad);
+        background: var(--navy-2);
+        font-size: 23px;
+        line-height: 1.4;
+      }
+
+      .governor {
+        list-style: none;
+        margin: 14px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .governor li {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 16px;
+        font-size: 19px;
+        font-weight: 600;
+        color: var(--ink-faint);
+        background: var(--navy-1);
+        display: flex;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .governor li .g-state { font-size: 15px; letter-spacing: 1px; font-weight: 800; }
+      .governor li.active { border-color: var(--gold); color: var(--ink); }
+      .governor li.active .g-state { color: var(--gold-bright); }
+      .governor li.done { border-color: var(--good); color: var(--ink); }
+      .governor li.done .g-state { color: var(--good); }
+
+      .stage-result {
+        display: none;
+        margin-top: 16px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--navy-2);
+        padding: 18px 16px;
+      }
+      .stage-result.show { display: block; }
+      .stage-result h3 { margin: 0 0 10px; font-size: 21px; color: var(--gold-bright); }
+      .reasoning {
+        border: 1px solid var(--gold-dim);
+        border-radius: 10px;
+        padding: 12px 14px;
+        background: var(--navy-1);
+        margin-bottom: 12px;
+      }
+      .reasoning .r-label { font-size: 14px; font-weight: 800; letter-spacing: 1.5px; color: var(--gold-bright); display: block; margin-bottom: 4px; }
+      .action-list { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 8px; }
+      .action-list li {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 12px 14px;
+        font-size: 18px;
+        background: var(--navy-1);
+      }
+      .action-list .a-tag {
+        font-size: 13px; font-weight: 800; letter-spacing: 1.2px;
+        padding: 2px 9px; border-radius: 999px; margin-right: 8px;
+        border: 1px solid var(--good); color: var(--good);
+        vertical-align: 2px;
+      }
+      .action-list .a-tag.ask { border-color: var(--warn); color: var(--warn); }
+      .approval-row {
+        display: none;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 14px;
+      }
+      .approval-row.show { display: grid; }
+      @media (max-width: 520px) { .approval-row { grid-template-columns: 1fr; } }
+      .approve-btn, .deny-btn {
+        min-height: 68px;
+        font-size: 23px;
+        font-weight: 800;
+        letter-spacing: 1px;
+        border-radius: var(--radius);
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .approve-btn { background: var(--good); border: 2px solid var(--good); color: #08130c; }
+      .deny-btn { background: transparent; border: 2px solid var(--bad); color: var(--bad); }
+      .waiting-note { font-size: 18px; font-weight: 700; color: var(--warn); margin-top: 12px; }
+
+      .result-view { display: none; margin-top: 14px; }
+      .result-view.show { display: block; }
+      .result-view h4 { margin: 12px 0 6px; font-size: 18px; }
+      .result-view ul { margin: 0; padding-left: 22px; font-size: 18px; }
+      .result-view .none { color: var(--ink-faint); font-size: 17px; }
+
+      .reset-btn {
+        margin-top: 18px;
+        width: 100%;
+        min-height: 60px;
+        font-size: 20px;
+        font-weight: 700;
+        border-radius: var(--radius);
+        border: 2px solid var(--line);
+        background: var(--navy-2);
+        color: var(--ink);
+        cursor: pointer;
+        font-family: inherit;
+      }
+      .reset-btn:active { border-color: var(--gold); }
+
+      /* ---------- Trace ---------- */
+      .trace {
+        background: #04080f;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 14px 16px;
+        min-height: 72px;
+      }
+      .trace pre {
+        margin: 0;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 15.5px;
+        line-height: 1.6;
+        color: #9fd8ae;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .trace .trace-empty { color: var(--ink-faint); font-family: inherit; font-size: 17px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Seat Board</h1>
+      <div class="wire-label">Wire 1 — page-side proof. The real Python seat is wired in by the bridge, Step 3.</div>
+      <p class="hint">Drag a card onto its slot — or tap a card, then tap its slot. Tap a filled slot to clear it.</p>
+
+      <!-- 1. BRAIN CARDS -->
+      <h2><span class="step">STEP 1</span>Brain cards</h2>
+      <div class="card-row" id="brainRow">
+        <button type="button" class="card" draggable="true" data-kind="brain" data-id="stand-in" data-provider="stand-in" data-model="The Stand-In">
+          <span class="card-name">The Stand-In</span>
+          <span class="card-status">The only runnable brain today.</span>
+          <span class="badge">LIVE</span>
+        </button>
+        <button type="button" class="card" draggable="true" data-kind="brain" data-id="gemini" data-provider="gemini" data-model="Gemini">
+          <span class="card-name">Gemini</span>
+          <span class="card-status">Seat empty — needs a key.</span>
+          <span class="badge empty">EMPTY CHAIR</span>
+        </button>
+        <button type="button" class="card" draggable="true" data-kind="brain" data-id="chatgpt" data-provider="chatgpt" data-model="ChatGPT">
+          <span class="card-name">ChatGPT</span>
+          <span class="card-status">Seat empty — needs a key.</span>
+          <span class="badge empty">EMPTY CHAIR</span>
+        </button>
+        <button type="button" class="card" draggable="true" data-kind="brain" data-id="local" data-provider="local" data-model="Local Little One">
+          <span class="card-name">Local Little One</span>
+          <span class="card-status" id="localStatus">Seat empty — drop a .gguf model below.</span>
+          <span class="badge empty" id="localBadge">EMPTY CHAIR</span>
+        </button>
+      </div>
+
+      <!-- 2. GGUF DROP ZONE -->
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drop a .gguf model file here, or tap to pick one">
+        <span class="dz-title">Drop a .gguf model here</span>
+        <span class="dz-sub">…or tap to pick the file. The board checks its first four bytes and stamps its identity — nothing runs from here yet.</span>
+      </div>
+      <input type="file" id="ggufInput" accept=".gguf" hidden />
+      <div class="identity-card" id="identityCard">
+        <div class="id-title">IDENTITY CARD ISSUED</div>
+        <dl>
+          <dt>File</dt><dd id="idFile">—</dd>
+          <dt>Size</dt><dd id="idSize">—</dd>
+          <dt>SHA-256</dt><dd id="idHash">—</dd>
+        </dl>
+        <p class="note" style="margin-bottom:0">Identity card issued — the loader that runs it is Step 4.</p>
+      </div>
+      <div class="gguf-error" id="ggufError">Not a GGUF file.</div>
+
+      <!-- 3. CHARACTER CARDS -->
+      <h2><span class="step">STEP 2</span>Character cards</h2>
+      <div class="card-row" id="charRow">
+        <button type="button" class="card" draggable="true" data-kind="character" data-id="porter" data-name="Porter" data-level="Beginner" data-level-class="beginner">
+          <span class="card-name">Porter</span>
+          <span class="card-status">Beginner</span>
+        </button>
+        <button type="button" class="card" draggable="true" data-kind="character" data-id="klik" data-name="Klik" data-level="Experienced" data-level-class="experienced">
+          <span class="card-name">Klik</span>
+          <span class="card-status">Experienced</span>
+        </button>
+        <button type="button" class="card" draggable="true" data-kind="character" data-id="tailor" data-name="Tailor" data-level="Seasoned Expert" data-level-class="expert">
+          <span class="card-name">Tailor</span>
+          <span class="card-status">Seasoned Expert</span>
+        </button>
+      </div>
+      <p class="note">The level types the whole program.</p>
+
+      <!-- 4. SLOTS -->
+      <h2><span class="step">STEP 3</span>The seat</h2>
+      <div class="slots">
+        <button type="button" class="slot" id="seatSlot" data-slot="brain" aria-label="Seat slot — holds one brain card">
+          <span class="slot-label">SEAT</span>
+          <span class="slot-body" id="seatBody">Empty</span>
+          <span class="slot-sub" id="seatSub">Drop or tap a brain card in.</span>
+        </button>
+        <button type="button" class="slot" id="charSlot" data-slot="character" aria-label="Character slot — holds one character card">
+          <span class="slot-label">CHARACTER</span>
+          <span class="slot-body" id="charBody">Empty</span>
+          <span class="slot-sub" id="charSub">Drop or tap a character card in.</span>
+        </button>
+      </div>
+
+      <!-- 5. THERMOSTAT -->
+      <h2><span class="step">STEP 4</span>Thermostat</h2>
+      <div class="thermo">
+        <div class="thermo-top">
+          <span style="font-size:19px;font-weight:600">Climate setting</span>
+          <span class="thermo-num"><span id="tempNum">55</span><small>°</small></span>
+        </div>
+        <input type="range" id="tempSlider" min="30" max="99" step="1" value="55" aria-label="Thermostat, 30 to 99 degrees" />
+        <div class="thermo-scale"><span>30° — strict, by the book</span><span>99° — wide open</span></div>
+      </div>
+
+      <!-- 6. TASK -->
+      <h2><span class="step">STEP 5</span>Task</h2>
+      <div class="task-box" id="taskText">Why does my shop's freezer keep icing up?</div>
+
+      <!-- 7. PACKET -->
+      <h2><span class="step">STEP 6</span>The packet — built live</h2>
+      <div class="packet"><pre id="packetPre">{}</pre></div>
+
+      <!-- 8 + 9 + 10. RUN -->
+      <h2><span class="step">STEP 7</span>Run</h2>
+      <button type="button" class="run-btn" id="runBtn" disabled>RUN</button>
+      <div class="run-msg seat-empty" id="seatEmptyMsg">Seat empty — that chair needs a key / a dropped model first.</div>
+      <div class="run-msg drift" id="driftMsg">MODEL_DRIFT — this run was pinned to The Stand-In. A different brain may not silently take its seat.</div>
+
+      <ol class="governor" id="governor">
+        <li data-step="policy"><span>1 · Policy Gate</span><span class="g-state">WAITING</span></li>
+        <li data-step="context"><span>2 · Context Builder</span><span class="g-state">WAITING</span></li>
+        <li data-step="worker"><span>3 · Worker Call</span><span class="g-state">WAITING</span></li>
+        <li data-step="audit"><span>4 · Audit</span><span class="g-state">WAITING</span></li>
+        <li data-step="commit"><span>5 · Commit</span><span class="g-state">WAITING</span></li>
+      </ol>
+
+      <div class="stage-result" id="stageResult">
+        <h3>Stage result — The Stand-In</h3>
+        <div class="reasoning">
+          <span class="r-label">REASONING — THE BASIS</span>
+          <span id="reasoningText">The icing pattern — heavy frost on the coils and walls, worse after busy days — matches a defrost cycle that never runs: the freezer cools fine but never melts off what builds up. Basis: symptom set points to the defrost timer before the compressor or the refrigerant.</span>
+        </div>
+        <p id="outputText" style="font-size:19px;margin:0">Your freezer is icing up because its defrost cycle is not clearing the frost. The cooling side is working — that is why it stays cold — but the defrost timer appears stuck, so frost builds on the evaporator coils until airflow chokes and ice spreads. Fit a replacement defrost timer and the cycle should clear itself again.</p>
+        <p style="font-weight:700;margin:14px 0 4px">Actions requested by this stage:</p>
+        <ul class="action-list">
+          <li><span class="a-tag">RUNS NOW</span>Write a note to the shop log: “Freezer icing traced to defrost cycle — timer suspected.”</li>
+          <li><span class="a-tag ask">ASK-FIRST</span>pay — $86.00 — “replacement defrost timer part”</li>
+        </ul>
+        <p class="waiting-note" id="waitingNote">The board has STOPPED. The ask-first action waits for your word.</p>
+        <div class="approval-row" id="approvalRow">
+          <button type="button" class="approve-btn" id="approveBtn">APPROVE</button>
+          <button type="button" class="deny-btn" id="denyBtn">DENY</button>
+        </div>
+        <div class="result-view" id="resultView">
+          <h4>Executed</h4>
+          <ul id="executedList"></ul>
+          <h4>Refused</h4>
+          <ul id="refusedList"></ul>
+        </div>
+      </div>
+
+      <button type="button" class="reset-btn" id="resetBtn">New capsule — clear the pin, the slots, and the trace</button>
+
+      <!-- 11. TRACE -->
+      <h2><span class="step">RECORD</span>Trace</h2>
+      <div class="trace"><pre id="tracePre"><span class="trace-empty">No trace lines yet. The first run writes here.</span></pre></div>
+    </main>
+
+    <script>
+      (function () {
+        "use strict";
+
+        var TASK = "Why does my shop's freezer keep icing up?";
+
+        var state = {
+          seat: null,        // brain card data or null
+          character: null,   // character card data or null
+          temperature: 55,
+          selected: null,    // {kind, id} card tapped and waiting for a slot tap
+          pinnedBrain: null, // brain id pinned by a completed run
+          running: false,
+          awaitingApproval: false,
+          runFinished: false
+        };
+
+        var $ = function (id) { return document.getElementById(id); };
+        var seatSlot = $("seatSlot"), charSlot = $("charSlot");
+        var runBtn = $("runBtn");
+
+        /* ---------- time helpers ---------- */
+        function nowTime() {
+          return new Date().toLocaleTimeString("en-US", { hour12: false });
+        }
+        function clockLine() {
+          var d = new Date();
+          return d.toLocaleString("en-US", {
+            weekday: "short", year: "numeric", month: "short", day: "numeric",
+            hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+          }) + " (device clock)";
+        }
+
+        /* ---------- trace ---------- */
+        var traceLines = [];
+        function trace(event, detail) {
+          traceLines.push(nowTime() + "  " + event + (detail ? "  —  " + detail : ""));
+          var pre = $("tracePre");
+          pre.textContent = traceLines.join("\n");
+        }
+
+        /* ---------- packet ---------- */
+        function tokenBudget() {
+          return Math.min(1024, 512 + 8 * Math.max(0, state.temperature - 30));
+        }
+        function renderPacket() {
+          var packet = {
+            brain: state.seat ? { provider: state.seat.provider, model: state.seat.model } : null,
+            character: state.character ? state.character.name : null,
+            level_class: state.character ? state.character.levelClass : null,
+            temperature: state.temperature,
+            token_budget: tokenBudget(),
+            task: TASK,
+            clock: clockLine()
+          };
+          $("packetPre").textContent = JSON.stringify(packet, null, 2);
+        }
+        setInterval(renderPacket, 1000);
+
+        /* ---------- cards & slots ---------- */
+        function cardData(el) {
+          return {
+            kind: el.getAttribute("data-kind"),
+            id: el.getAttribute("data-id"),
+            provider: el.getAttribute("data-provider") || null,
+            model: el.getAttribute("data-model") || null,
+            name: el.getAttribute("data-name") || null,
+            level: el.getAttribute("data-level") || null,
+            levelClass: el.getAttribute("data-level-class") || null
+          };
+        }
+        function findCard(kind, id) {
+          return document.querySelector('.card[data-kind="' + kind + '"][data-id="' + id + '"]');
+        }
+        function clearSelection() {
+          state.selected = null;
+          document.querySelectorAll(".card.selected").forEach(function (c) { c.classList.remove("selected"); });
+          seatSlot.classList.remove("armed");
+          charSlot.classList.remove("armed");
+        }
+        function refreshPlacedMarks() {
+          document.querySelectorAll(".card").forEach(function (c) { c.classList.remove("placed"); });
+          if (state.seat) { var b = findCard("brain", state.seat.id); if (b) b.classList.add("placed"); }
+          if (state.character) { var ch = findCard("character", state.character.id); if (ch) ch.classList.add("placed"); }
+        }
+        function placeCard(data) {
+          if (data.kind === "brain") {
+            state.seat = data;
+            seatSlot.classList.add("filled");
+            $("seatBody").textContent = data.model;
+            $("seatSub").textContent = data.id === "stand-in" ? "LIVE — ready to run." : "Seated — empty chair.";
+          } else {
+            state.character = data;
+            charSlot.classList.add("filled");
+            $("charBody").textContent = data.name;
+            $("charSub").textContent = data.level + " — the level types the whole program.";
+          }
+          clearSelection();
+          refreshPlacedMarks();
+          hideRunMessages();
+          updateRunBtn();
+          renderPacket();
+        }
+        function clearSlot(kind) {
+          if (kind === "brain") {
+            state.seat = null;
+            seatSlot.classList.remove("filled");
+            $("seatBody").textContent = "Empty";
+            $("seatSub").textContent = "Drop or tap a brain card in.";
+          } else {
+            state.character = null;
+            charSlot.classList.remove("filled");
+            $("charBody").textContent = "Empty";
+            $("charSub").textContent = "Drop or tap a character card in.";
+          }
+          clearSelection();
+          refreshPlacedMarks();
+          hideRunMessages();
+          updateRunBtn();
+          renderPacket();
+        }
+
+        document.querySelectorAll(".card").forEach(function (card) {
+          card.addEventListener("click", function () {
+            var data = cardData(card);
+            var already = state.selected && state.selected.kind === data.kind && state.selected.id === data.id;
+            clearSelection();
+            if (already) { return; }
+            state.selected = data;
+            card.classList.add("selected");
+            (data.kind === "brain" ? seatSlot : charSlot).classList.add("armed");
+          });
+          card.addEventListener("dragstart", function (e) {
+            var data = cardData(card);
+            e.dataTransfer.setData("text/plain", JSON.stringify(data));
+            e.dataTransfer.effectAllowed = "move";
+          });
+        });
+
+        [seatSlot, charSlot].forEach(function (slot) {
+          var kind = slot.getAttribute("data-slot");
+          slot.addEventListener("click", function () {
+            var filled = kind === "brain" ? state.seat : state.character;
+            if (state.selected && state.selected.kind === kind) {
+              placeCard(state.selected);
+            } else if (filled) {
+              clearSlot(kind);
+            }
+          });
+          slot.addEventListener("dragover", function (e) {
+            e.preventDefault();
+            slot.classList.add("drag-over");
+          });
+          slot.addEventListener("dragleave", function () { slot.classList.remove("drag-over"); });
+          slot.addEventListener("drop", function (e) {
+            e.preventDefault();
+            slot.classList.remove("drag-over");
+            try {
+              var data = JSON.parse(e.dataTransfer.getData("text/plain"));
+              if (data && data.kind === kind) { placeCard(data); }
+            } catch (err) { /* not one of our cards — ignore */ }
+          });
+        });
+
+        /* ---------- thermostat ---------- */
+        $("tempSlider").addEventListener("input", function (e) {
+          state.temperature = parseInt(e.target.value, 10);
+          $("tempNum").textContent = state.temperature;
+          renderPacket();
+        });
+
+        /* ---------- GGUF drop zone ---------- */
+        var dropzone = $("dropzone"), ggufInput = $("ggufInput");
+        dropzone.addEventListener("click", function () { ggufInput.click(); });
+        dropzone.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ggufInput.click(); }
+        });
+        dropzone.addEventListener("dragover", function (e) {
+          e.preventDefault();
+          dropzone.classList.add("drag-active");
+        });
+        dropzone.addEventListener("dragleave", function () { dropzone.classList.remove("drag-active"); });
+        dropzone.addEventListener("drop", function (e) {
+          e.preventDefault();
+          dropzone.classList.remove("drag-active");
+          var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) { handleGguf(file); }
+        });
+        ggufInput.addEventListener("change", function () {
+          if (ggufInput.files && ggufInput.files[0]) { handleGguf(ggufInput.files[0]); }
+          ggufInput.value = "";
+        });
+
+        function formatSize(bytes) {
+          if (bytes < 1024) { return bytes + " bytes"; }
+          if (bytes < 1024 * 1024) { return (bytes / 1024).toFixed(1) + " KB"; }
+          if (bytes < 1024 * 1024 * 1024) { return (bytes / (1024 * 1024)).toFixed(1) + " MB"; }
+          return (bytes / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+        }
+
+        function handleGguf(file) {
+          $("ggufError").classList.remove("show");
+          $("identityCard").classList.remove("show");
+          var headReader = new FileReader();
+          headReader.onload = function () {
+            var bytes = new Uint8Array(headReader.result);
+            var magic = "";
+            for (var i = 0; i < Math.min(4, bytes.length); i++) { magic += String.fromCharCode(bytes[i]); }
+            if (magic !== "GGUF") {
+              $("ggufError").classList.add("show");
+              trace("gguf_rejected", file.name + " — not a GGUF file");
+              return;
+            }
+            file.arrayBuffer().then(function (buf) {
+              return crypto.subtle.digest("SHA-256", buf);
+            }).then(function (digest) {
+              var hex = Array.prototype.map.call(new Uint8Array(digest), function (b) {
+                return ("0" + b.toString(16)).slice(-2);
+              }).join("");
+              $("idFile").textContent = file.name;
+              $("idSize").textContent = formatSize(file.size);
+              $("idHash").textContent = hex.slice(0, 12) + "…";
+              $("identityCard").classList.add("show");
+              $("localStatus").textContent = "Identity card issued — the loader that runs it is Step 4.";
+              var badge = $("localBadge");
+              badge.textContent = "IDENTITY ISSUED";
+              badge.classList.remove("empty");
+              badge.classList.add("issued");
+              trace("gguf_identity_issued", file.name + " — sha256 " + hex.slice(0, 12) + "…");
+            }).catch(function () {
+              $("ggufError").textContent = "Could not read that file.";
+              $("ggufError").classList.add("show");
+            });
+          };
+          headReader.readAsArrayBuffer(file.slice(0, 4));
+        }
+
+        /* ---------- run ---------- */
+        function updateRunBtn() {
+          runBtn.disabled = !(state.seat && state.character) || state.running || state.awaitingApproval;
+        }
+        function hideRunMessages() {
+          $("seatEmptyMsg").classList.remove("show");
+          $("driftMsg").classList.remove("show");
+        }
+        function setStep(name, mode, label) {
+          var li = document.querySelector('.governor li[data-step="' + name + '"]');
+          li.classList.remove("active", "done");
+          if (mode) { li.classList.add(mode); }
+          li.querySelector(".g-state").textContent = label;
+        }
+        function resetGovernor() {
+          ["policy", "context", "worker", "audit", "commit"].forEach(function (s) { setStep(s, null, "WAITING"); });
+        }
+
+        runBtn.addEventListener("click", function () {
+          hideRunMessages();
+          if (!state.seat || !state.character || state.running || state.awaitingApproval) { return; }
+
+          /* Drift lesson: a completed run pinned the seat to one brain. */
+          if (state.pinnedBrain && state.seat.id !== state.pinnedBrain) {
+            $("driftMsg").classList.add("show");
+            trace("MODEL_DRIFT", "seat holds " + state.seat.model + " — run pinned to The Stand-In; refused");
+            return;
+          }
+          /* Empty chairs cannot run. */
+          if (state.seat.id !== "stand-in") {
+            $("seatEmptyMsg").classList.add("show");
+            trace("run_refused", state.seat.model + " — seat empty, needs a key / a dropped model first");
+            return;
+          }
+
+          state.running = true;
+          state.runFinished = false;
+          updateRunBtn();
+          $("stageResult").classList.remove("show");
+          $("resultView").classList.remove("show");
+          $("approvalRow").classList.remove("show");
+          resetGovernor();
+
+          trace("brain_recorded", "The Stand-In pinned for this capsule");
+          trace("clock_stamped", clockLine());
+
+          var steps = ["policy", "context", "worker", "audit"];
+          var i = 0;
+          function nextStep() {
+            if (i > 0) { setStep(steps[i - 1], "done", "PASSED"); }
+            if (i < steps.length) {
+              setStep(steps[i], "active", "RUNNING");
+              i++;
+              setTimeout(nextStep, 650);
+            } else {
+              setStep("commit", "active", "HELD — WAITING ON APPROVAL");
+              state.running = false;
+              state.awaitingApproval = true;
+              $("stageResult").classList.add("show");
+              $("approvalRow").classList.add("show");
+              $("waitingNote").style.display = "block";
+              updateRunBtn();
+              $("stageResult").scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          }
+          nextStep();
+        });
+
+        function finishRun(approved) {
+          if (!state.awaitingApproval) { return; }
+          state.awaitingApproval = false;
+
+          var payAction = 'pay — $86.00 — "replacement defrost timer part"';
+          var noteAction = 'Note written to shop log: "Freezer icing traced to defrost cycle — timer suspected."';
+          var executed = [noteAction];
+          var refused = [];
+          if (approved) {
+            executed.push(payAction + " (recorded as intent)");
+            trace("approval_granted", payAction);
+          } else {
+            refused.push(payAction);
+            trace("approval_denied", payAction + " — refusal recorded");
+          }
+
+          var exList = $("executedList"), refList = $("refusedList");
+          exList.innerHTML = "";
+          refList.innerHTML = "";
+          executed.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; exList.appendChild(li); });
+          if (refused.length) {
+            refused.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; refList.appendChild(li); });
+          } else {
+            var li = document.createElement("li"); li.textContent = "Nothing refused."; li.className = "none"; refList.appendChild(li);
+          }
+
+          setStep("commit", "done", "COMMITTED");
+          $("approvalRow").classList.remove("show");
+          $("waitingNote").style.display = "none";
+          $("resultView").classList.add("show");
+
+          state.pinnedBrain = "stand-in";
+          state.runFinished = true;
+          trace("stage_committed", "The Stand-In — " + state.character.name + " (" + state.character.levelClass + ") at " + state.temperature + "°, budget " + tokenBudget() + " tokens");
+          updateRunBtn();
+        }
+        $("approveBtn").addEventListener("click", function () { finishRun(true); });
+        $("denyBtn").addEventListener("click", function () { finishRun(false); });
+
+        /* ---------- new capsule ---------- */
+        $("resetBtn").addEventListener("click", function () {
+          state.pinnedBrain = null;
+          state.running = false;
+          state.awaitingApproval = false;
+          state.runFinished = false;
+          traceLines = [];
+          $("tracePre").innerHTML = '<span class="trace-empty">No trace lines yet. The first run writes here.</span>';
+          clearSlot("brain");
+          clearSlot("character");
+          resetGovernor();
+          hideRunMessages();
+          $("stageResult").classList.remove("show");
+          renderPacket();
+          updateRunBtn();
+        });
+
+        renderPacket();
+        updateRunBtn();
+      })();
+    </script>
+  </body>
+</html>
